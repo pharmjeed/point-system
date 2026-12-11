@@ -131,7 +131,7 @@ test('C-09 → apply → approved → pay with the consent → C-14 counted days
   await expect(heading(page, ar.subscriptions.title)).toBeVisible({ timeout: 15_000 });
   await expect(shown(page.getByText(ar.subscriptionStatus.active, { exact: true }))).toBeVisible();
   // one compact range (no «يبدأ يوم» line), the days left, «22 يوم خدمة» instead of «شهري» (DEC-612)
-  await expect(shown(page.getByText(/^\d{1,2}\u00a0\S+ – \d{1,2}\u00a0\S+\u00a0\d{4}$/))).toBeVisible();
+  await expect(shown(page.getByText(/^\d{1,2}\u00a0\S+(?:\u00a0\d{4})? – \d{1,2}\u00a0\S+\u00a0\d{4}$/))).toBeVisible();
   await expect(shown(page.getByText(tpl(ar.annex.remaining, { total: 22 })))).toBeVisible();
   await expect(shown(page.getByText(/· 22 يوم خدمة$/))).toBeVisible();
   await expect(
