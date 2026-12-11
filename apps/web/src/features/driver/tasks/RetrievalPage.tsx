@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useBrand } from '@/hooks/useMe';
-import { Images } from 'lucide-react';
+import { Flag, Images, KeyRound, MapPin, TriangleAlert } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { ApiError, displayMessage, fallbackMessageAr } from '@/api/errors';
@@ -8,17 +8,7 @@ import { getMediaUrl, keyPickup, markReady, startRetrieval } from '@/api/field';
 import { queryKeys } from '@/api/queryClient';
 import type { DriverHome, Media, TaskCard as TaskCardData, TicketDetail } from '@/api/types';
 import { paths } from '@/app/paths';
-import {
-  Banner,
-  Button,
-  Card,
-  Dialog,
-  EntitlementChip,
-  PlateBadge,
-  Sheet,
-  Skeleton,
-  Stepper,
-} from '@/components';
+import { Banner, Button, Dialog, EntitlementChip, FactTile, Sheet, Skeleton, Stepper } from '@/components';
 import { entitlementBadgeOf } from '@/features/common/entitlement';
 import { LoadError } from '@/features/common/QueryView';
 import { useCommand } from '@/hooks/useCommand';
@@ -39,7 +29,7 @@ import {
 } from '../fieldModel';
 import { useDriverHome, useRefreshHome } from '../useDriverHome';
 import { ReportSheet } from '../vehicles/actions';
-import { TaskGone, TaskScreen, TaskSkeleton, useTicket } from './common';
+import { TaskGone, TaskScreen, TaskSkeleton, TaskVehicle, useTicket } from './common';
 
 /**
  * D-10 — المهمة الحالية (الإحضار): the four steps «المفتاح ← الإحضار ← جاهزة ← التسليم» with one button on
@@ -165,19 +155,29 @@ function Retrieval({ card }: { card: TaskCardData }) {
     2: { label: d10.ready, onAction: () => run('ready') },
     3: { label: d10.handover, onAction: () => navigate(driverPaths.handover(card.ticket.id)) },
   };
-  const details: Record<0 | 1 | 2 | 3, ReactNode> = {
-    0: keyLine ? <span>{keyLine}</span> : null,
+  // DEC-637: the one fact the current step needs, large; the next place to go, smaller (02 D-10 «تفاصيل الخطوة»)
+  const facts: Record<0 | 1 | 2 | 3, ReactNode> = {
+    0: (
+      <>
+        {keyLine ? <FactTile icon={KeyRound}>{keyLine}</FactTile> : null}
+        {spotLine ? (
+          <FactTile icon={MapPin} tone="plain">
+            {spotLine}
+          </FactTile>
+        ) : null}
+      </>
+    ),
     1: (
-      <div className="flex flex-col gap-1">
-        {spotLine ? <span>{spotLine}</span> : null}
-        <span className="text-sm text-text-muted">{d10.startHint}</span>
-      </div>
+      <>
+        {spotLine ? <FactTile icon={MapPin}>{spotLine}</FactTile> : null}
+        <p className="pt-task-hint">{d10.startHint}</p>
+      </>
     ),
     2: (
-      <div className="flex flex-col gap-1">
-        <span>{d10.stopAtHandover}</span>
-        <span className="text-sm text-text-muted">{d10.readyHint}</span>
-      </div>
+      <>
+        <FactTile icon={Flag}>{d10.stopAtHandover}</FactTile>
+        <p className="pt-task-hint">{d10.readyHint}</p>
+      </>
     ),
     3: null,
   };
@@ -193,54 +193,65 @@ function Retrieval({ card }: { card: TaskCardData }) {
     { label: components.stepper.ready, time: time(card.claim_code?.issued_at) },
     { label: components.stepper.handover },
   ];
+  const hasPhotos = !!detail?.media?.some((m) => m.upload_status === 'uploaded');
 
   return (
-    <TaskScreen title={withTicket(d10.title, card.ticket.display_number)} backTo={paths.driverHome}>
+    <TaskScreen
+      title={withTicket(d10.title, card.ticket.display_number)}
+      backTo={paths.driverHome}
+      footer={
+        <>
+          {!online ? <Banner kind="offline" rounded message={d10.needsConnection} /> : null}
+          <Button
+            size="lg"
+            id="task-action"
+            variant={step === 3 ? 'success' : 'primary'}
+            loading={command.pending}
+            disabled={offlineDisabled && step !== 3}
+            error={error}
+            onClick={actions[step].onAction}
+          >
+            {actions[step].label}
+          </Button>
+        </>
+      }
+    >
+      {/* O-02 (V2-014): «مشمول» / «يدفع X» */}
+      <TaskVehicle
+        plate={plate}
+        vehicle={vehicleSummary(card.ticket.vehicle)}
+        chip={badge ? <EntitlementChip badge={badge} size="sm" /> : null}
+      />
       {card.requested_at ? (
         <p className="m-0 text-text-muted">
           {fmtNode(d10.waiting, { time: <Ltr>{formatClock(waitingSeconds(card.requested_at, now))}</Ltr> })}
         </p>
       ) : null}
-      <div className="flex flex-wrap items-center gap-3">
-        {plate ? <PlateBadge {...plate} /> : null}
-        <span>{vehicleSummary(card.ticket.vehicle)}</span>
-        {/* O-02 (V2-014): «مشمول» / «يدفع X» */}
-        {badge ? <EntitlementChip badge={badge} size="sm" /> : null}
-      </div>
-      <Stepper
-        current={step}
-        steps={steps}
-        detail={details[step]}
-        actionLabel={actions[step].label}
-        onAction={actions[step].onAction}
-        loading={command.pending}
-        disabled={offlineDisabled && step !== 3}
-        error={error}
-      />
-      {!online ? <Banner kind="offline" rounded message={d10.needsConnection} /> : null}
+      <Stepper variant="compact" current={step} steps={steps} />
+      {facts[step]}
       {messageFailed ? <Banner kind="error" rounded message={d10.messageFailed} /> : null}
-      <Card>
-        <div className="flex flex-col gap-2">
-          {keyLine ? <p className="m-0">{keyLine}</p> : null}
-          {spotLine ? <p className="m-0">{spotLine}</p> : null}
-          {detail?.notes ? <p className="m-0">{fmt(d10.damageNotes, { notes: detail.notes })}</p> : null}
-          {ticket.isPending ? <Skeleton variant="line" width="40%" /> : null}
-          {detail?.media?.some((m) => m.upload_status === 'uploaded') ? (
-            <Button variant="secondary" iconStart={Images} onClick={() => setPhotosOpen(true)}>
-              {d10.photos}
-            </Button>
-          ) : null}
-        </div>
-      </Card>
-      <button
-        type="button"
-        className="pt-link self-center"
-        id="report-problem"
-        disabled={!detail}
-        onClick={() => setReportOpen(true)}
-      >
-        {d10.report}
-      </button>
+      {detail?.notes ? (
+        <FactTile icon={TriangleAlert} tone="plain">
+          {fmt(d10.damageNotes, { notes: detail.notes })}
+        </FactTile>
+      ) : null}
+      {ticket.isPending ? <Skeleton variant="line" width="40%" /> : null}
+      <div className="pt-task-secondary">
+        {hasPhotos ? (
+          <Button variant="secondary" iconStart={Images} onClick={() => setPhotosOpen(true)}>
+            {d10.photos}
+          </Button>
+        ) : null}
+        <button
+          type="button"
+          className="pt-link"
+          id="report-problem"
+          disabled={!detail}
+          onClick={() => setReportOpen(true)}
+        >
+          {d10.report}
+        </button>
+      </div>
       {detail ? <PhotosSheet ticket={detail} open={photosOpen} onOpenChange={setPhotosOpen} /> : null}
       {detail ? (
         <ReportSheet ticket={detail} title={d10.report} open={reportOpen} onOpenChange={setReportOpen} />

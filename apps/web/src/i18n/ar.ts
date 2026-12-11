@@ -526,6 +526,8 @@ export const d05 = {
 /** D-06 — استلام مركبة (2): المفتاح والصور */
 export const d06 = {
   keyTag: 'رقم علاقة المفتاح',
+  /** DEC-409: the ticket number on the tag identifies the key while offline */
+  keyTagHint: 'اكتب رقم التذكرة #{n} على علاقة المفتاح أو ملصقها.',
   photos: 'صور الحالة ({n} من {total})',
   damagePhoto: 'صورة ضرر',
   notes: 'ملاحظات الأضرار (اختياري)',
@@ -618,10 +620,18 @@ export const d08 = {
   board: 'لوحة المفاتيح',
   slot: 'الخانة',
   deposited: 'أودعت المفتاح في الخانة المختارة',
+  /** DEC-409: the spot written on the tag before it goes on the board (and struck through on a repark) */
+  spotOnTag: 'اكتب الموقف على علاقة المفتاح قبل تعليقها في الخانة.',
+  spotOnTagRepark: 'اشطب الموقف السابق على العلاقة واكتب الجديد.',
   submit: 'تم الصف',
   parked: 'تم صف #{n}',
   chooseBoth: 'اختر الموقف وخانة المفتاح.',
   needsConnection: 'يلزم الاتصال لتسجيل الصف',
+  /** DEC-638 / DEC-640: a chosen spot or slot folds into one line; one key board needs no list */
+  chosenSpot: 'الموقف: {spot}',
+  chosenSlot: 'الخانة: {board} · {slot}',
+  slotOfBoard: 'الخانة · {board}',
+  change: 'تغيير',
 } as const;
 
 /** D-09 — بطاقة العرض والبث */

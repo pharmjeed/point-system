@@ -1,7 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import type { CommandLog } from './commandLog';
 import { PHOTO, pressCommand, REQUIRED_ANGLES, startDutyFromUi } from './driver';
-import { SEED_IDS } from './fake/seed';
 
 /**
  * The G1 path of 16 / TC-057 through the UI, on the paper channel: DRV1 starts the shift, takes a car in
@@ -76,7 +75,8 @@ export async function runG1Path(
   // D-08 — spot A-03, key slot 12 on «لوحة 1»
   await expect(p1.getByRole('heading', { level: 1 })).toHaveText(`إتمام الصف · #${n}`);
   await p1.getByRole('radio', { name: G1.spot, exact: true }).click();
-  await expect(p1.locator('#key-board')).toHaveValue(SEED_IDS.keyBoards.RMS);
+  // the venue's only key board needs no choice (DEC-640): its name heads the slot grid
+  await expect(p1.getByRole('heading', { name: 'الخانة · لوحة 1' })).toBeVisible();
   await p1.getByRole('radio', { name: G1.slot, exact: true }).click();
   await p1.getByLabel('أودعت المفتاح في الخانة المختارة').check();
   await pressCommand(drv1.log, 'POST /v1/tasks/:taskId/complete-parking', p1.locator('#park-submit'));

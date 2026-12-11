@@ -15,7 +15,6 @@ import {
   CodeInput,
   EntitlementChip,
   Icon,
-  PlateBadge,
   SegmentedControl,
   Sheet,
   TextArea,
@@ -37,7 +36,7 @@ import { useUiStore } from '@/stores/ui';
 import { driverPaths, findTicketTask, newestClaim, plateValue, vehicleSummary } from '../fieldModel';
 import { COMPLETING_WINDOW_MS } from '../promotion';
 import { useDriverHome, useRefreshHome } from '../useDriverHome';
-import { TaskGone, TaskScreen, TaskSkeleton, useStoreTicket, useTicket } from './common';
+import { TaskGone, TaskScreen, TaskSkeleton, TaskVehicle, useStoreTicket, useTicket } from './common';
 
 /** Shown 2 s before moving on (02 D-11 «بعد ثانيتين»). */
 const SUCCESS_MS = 2000;
@@ -353,23 +352,44 @@ function HandoverForm({
   );
 
   return (
-    <TaskScreen title={withTicket(d11.title, ticket.display_number)} backTo={driverPaths.task(card.task.id)}>
-      <div className="flex flex-wrap items-center gap-3">
-        {plate ? <PlateBadge {...plate} /> : null}
-        <span>{vehicleSummary(card.ticket.vehicle)}</span>
-        {/* O-02 (V2-014): «مشمول» / «يدفع X» */}
-        {badge ? <EntitlementChip badge={badge} size="sm" /> : null}
-      </div>
+    <TaskScreen
+      title={withTicket(d11.title, ticket.display_number)}
+      backTo={driverPaths.task(card.task.id)}
+      footer={
+        <>
+          {formError ? <Banner kind="error" rounded message={formError} /> : null}
+          {!online ? <Banner kind="offline" rounded message={d11.offline} /> : null}
+          <Button
+            size="lg"
+            id="handover-submit"
+            variant="success"
+            loading={submit.pending}
+            disabled={!gate.ready || locked || (!paper && noCode)}
+            onClick={onSubmit}
+          >
+            {d11.submit}
+          </Button>
+        </>
+      }
+    >
+      {/* O-02 (V2-014): «مشمول» / «يدفع X» */}
+      <TaskVehicle
+        plate={plate}
+        vehicle={vehicleSummary(card.ticket.vehicle)}
+        chip={badge ? <EntitlementChip badge={badge} size="sm" /> : null}
+      />
 
       {paper ? (
         <section className="flex flex-col gap-3" aria-labelledby="verify-title">
-          <h2 className="pt-section-title" id="verify-title">
+          <h2 className="pt-task-title" id="verify-title">
             {d11.askStub}
           </h2>
           <TextField
             id="stub"
             label={d11.stub}
             value={stub}
+            // DEC-639: the field the customer's stub goes into is ready as the screen opens
+            autoFocus
             maxLength={20}
             autoComplete="off"
             dir="ltr"
@@ -385,7 +405,7 @@ function HandoverForm({
       ) : noCode ? (
         // no code reached the customer for this retrieval (07 ready: linked tickets only)
         <section className="flex flex-col gap-3" aria-labelledby="verify-title" data-code-none>
-          <h2 className="pt-section-title" id="verify-title">
+          <h2 className="pt-task-title" id="verify-title">
             {d11.askCode}
           </h2>
           {optedOut ? (
@@ -409,10 +429,10 @@ function HandoverForm({
         </section>
       ) : (
         <section className="flex flex-col gap-3" aria-labelledby="verify-title">
-          <h2 className="pt-section-title" id="verify-title">
+          <h2 className="pt-task-title" id="verify-title">
             {d11.askCode}
           </h2>
-          <p className="m-0 text-sm text-text-muted">{d11.codeHint}</p>
+          <p className="pt-task-hint">{d11.codeHint}</p>
           <CodeInput
             id="handover-code"
             value={code}
@@ -421,12 +441,13 @@ function HandoverForm({
               setLocalError(null);
               if (submit.error && !error?.is('HANDOVER_CODE_LOCKED')) submit.reset();
             }}
-            attemptsLeft={locked ? undefined : attemptsLeft}
+            // DEC-639: the numeric keypad opens with the screen; the attempts are in the line below (one line)
+            autoFocus={!locked}
             locked={locked}
             error={codeError ?? undefined}
           />
           {!locked ? (
-            <p className="m-0 text-sm text-text-muted">
+            <p className="pt-task-hint">
               {fmt(d11.codeMeta, {
                 n: attemptsLeft ?? claim.attempts_left,
                 time: formatTime(claim.expires_at),
@@ -482,7 +503,7 @@ function HandoverForm({
 
       {due ? (
         <section className="flex flex-col gap-3" aria-labelledby="payment-title">
-          <h2 className="pt-section-title" id="payment-title">
+          <h2 className="pt-task-title" id="payment-title">
             {d11.payment}
           </h2>
           <p className="m-0 text-lg font-semibold">{fmt(d11.amountDue, { amount: formatHalalas(amount) })}</p>
@@ -521,17 +542,6 @@ function HandoverForm({
         </section>
       ) : null}
 
-      {formError ? <Banner kind="error" rounded message={formError} /> : null}
-      {!online ? <Banner kind="offline" rounded message={d11.offline} /> : null}
-      <Button
-        size="lg"
-        id="handover-submit"
-        loading={submit.pending}
-        disabled={!gate.ready || locked || (!paper && noCode)}
-        onClick={onSubmit}
-      >
-        {d11.submit}
-      </Button>
       {paper ? null : (
         <CodeHelpSheet
           open={sheet !== null}

@@ -32,10 +32,12 @@ import { d01, d05, d13, entitlementBadge, ui, vehicleColor, vehicleMake } from '
 import { fmt } from '@/i18n/fmt';
 import { fmtNode, withTicket } from '@/i18n/fmtNode';
 import { normalizeSaudiMobile } from '@/lib/phone';
+import { useFieldStore } from '@/stores/field';
 import { useUiStore } from '@/stores/ui';
 import {
   colorComplete,
   driverPaths,
+  hasPlate,
   makeComplete,
   MAKE_KEYS,
   PLATE_RAW_MAX,
@@ -114,7 +116,15 @@ function VehicleStep({ ticket }: { ticket: TicketDetail }) {
   const [vehicle, setVehicle] = useState<VehicleForm>(
     () => draft.vehicle ?? vehicleForm(ticket.vehicle_detail),
   );
-  const [link, setLink] = useState<ChannelForm>(() => channelForm(ticket, draft));
+  // DEC-640: a new draft starts on the customer's ticket of this driver's last intake (paper stays paper)
+  const lastChannel = useFieldStore((s) => s.last.channel);
+  const remember = useFieldStore((s) => s.remember);
+  const [link, setLink] = useState<ChannelForm>(() => {
+    const form = channelForm(ticket, draft);
+    const fresh = draft.channel === undefined && !draft.paperSerial && !ticket.paper_serial;
+    const untouched = !hasPlate(ticket.plate) && !ticket.customer?.phone_masked && ticket.channel !== 'app';
+    return fresh && untouched && lastChannel ? { ...form, channel: lastChannel } : form;
+  });
   const [checked, setChecked] = useState(false);
   // a number on the server without this device's copy (a draft resumed elsewhere): kept until another is typed;
   // an input shown once stays (clearing the typed number to retype it does not swap it for the recorded row)
@@ -197,6 +207,7 @@ function VehicleStep({ ticket }: { ticket: TicketDetail }) {
       vehicle: vehicleBody(vehicle),
       ...channelBody(link, e164, recorded),
     };
+    if (link.channel === 'paper' || link.channel === 'whatsapp') remember({ channel: link.channel });
     if (!online) {
       // 02 D-05: offline «التالي» moves on locally; D-06 resends the same step with the same key
       update(ticket.id, { pendingSave: body });
@@ -245,15 +256,46 @@ function VehicleStep({ ticket }: { ticket: TicketDetail }) {
       title={withTicket(d05.title, ticket.display_number)}
       backTo={paths.driverHome}
       actions={<DiscardDraft ticket={ticket} disabled={save.pending || !gate.ready} />}
+      footer={
+        <>
+          {errors.form ? (
+            <Banner
+              kind="error"
+              rounded
+              message={errors.form}
+              detail={
+                save.error instanceof ApiError && save.error.requestId
+                  ? fmt(ui.requestId, { id: save.error.requestId })
+                  : undefined
+              }
+            />
+          ) : null}
+          <Button
+            type="submit"
+            form="intake-vehicle-form"
+            size="lg"
+            id="intake-next"
+            loading={save.pending}
+            disabled={gate.stale && online}
+          >
+            {d05.next}
+          </Button>
+        </>
+      }
     >
-      <Stepper current={0} steps={SAUDI_STEPS} />
-      {ticket.event_name_ar ? <p className="m-0">{fmt(d05.event, { event: ticket.event_name_ar })}</p> : null}
-      {badge ? (
-        <div className="flex items-center gap-2" data-entitlement-badge>
-          <span className="text-text-muted">{entitlementBadge.label}</span>
-          <EntitlementChip badge={badge} />
-        </div>
-      ) : null}
+      <Stepper variant="compact" current={0} steps={SAUDI_STEPS} />
+      {/* the event (chosen on D-04, display only) and the entitlement on one line */}
+      <div className="pt-taskmeta">
+        {ticket.event_name_ar ? (
+          <p className="pt-task-hint">{fmt(d05.event, { event: ticket.event_name_ar })}</p>
+        ) : null}
+        {badge ? (
+          <div className="flex items-center gap-2" data-entitlement-badge>
+            <span className="text-text-muted">{entitlementBadge.label}</span>
+            <EntitlementChip badge={badge} />
+          </div>
+        ) : null}
+      </div>
       {appTicket ? (
         <Card>
           <div className="flex flex-col gap-2" data-pass-linked>
@@ -295,10 +337,9 @@ function VehicleStep({ ticket }: { ticket: TicketDetail }) {
           </div>
         </Card>
       ) : !recorded ? (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-1">
           <Button
             variant="secondary"
-            size="lg"
             id="pass-scan"
             iconStart={ScanLine}
             disabled={!online || gate.stale}
@@ -309,11 +350,12 @@ function VehicleStep({ ticket }: { ticket: TicketDetail }) {
           >
             {d05.pass.scan}
           </Button>
-          <p className="m-0 text-text-muted">{d05.pass.scanHint}</p>
+          <p className="pt-task-hint">{d05.pass.scanHint}</p>
         </div>
       ) : null}
       <PassScanSheet open={scanOpen} onOpenChange={setScanOpen} onToken={onPassToken} error={scanError} />
       <form
+        id="intake-vehicle-form"
         className="flex flex-col gap-4"
         noValidate
         onSubmit={(e) => {
@@ -354,13 +396,6 @@ function VehicleStep({ ticket }: { ticket: TicketDetail }) {
             }
           />
         ) : null}
-        <TextField
-          id="model"
-          label={d05.model}
-          value={vehicle.model}
-          maxLength={40}
-          onChange={(e) => edit((model: string) => setVehicle((v) => ({ ...v, model })))(e.target.value)}
-        />
         <div className="flex flex-col gap-2">
           <span className="pt-field__label" id="color-label">
             {d05.color}
@@ -385,6 +420,13 @@ function VehicleStep({ ticket }: { ticket: TicketDetail }) {
           />
         ) : null}
 
+        <TextField
+          id="model"
+          label={d05.model}
+          value={vehicle.model}
+          maxLength={40}
+          onChange={(e) => edit((model: string) => setVehicle((v) => ({ ...v, model })))(e.target.value)}
+        />
         {appTicket ? null : (
           <div className="flex flex-col gap-2" data-field="channel">
             <span className="pt-field__label" id="channel-label">
@@ -462,27 +504,6 @@ function VehicleStep({ ticket }: { ticket: TicketDetail }) {
             onChange={(e) => setLinkPart({ paperSerial: e.target.value })}
           />
         )}
-        {errors.form ? (
-          <Banner
-            kind="error"
-            rounded
-            message={errors.form}
-            detail={
-              save.error instanceof ApiError && save.error.requestId
-                ? fmt(ui.requestId, { id: save.error.requestId })
-                : undefined
-            }
-          />
-        ) : null}
-        <Button
-          type="submit"
-          size="lg"
-          id="intake-next"
-          loading={save.pending}
-          disabled={gate.stale && online}
-        >
-          {d05.next}
-        </Button>
       </form>
     </TaskScreen>
   );

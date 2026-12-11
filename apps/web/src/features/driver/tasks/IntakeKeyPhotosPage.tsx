@@ -6,7 +6,7 @@ import { linkWhatsApp, patchIntake, submitIntake, type IntakePatch } from '@/api
 import { queryKeys } from '@/api/queryClient';
 import type { MediaKind, TicketDetail } from '@/api/types';
 import { paths } from '@/app/paths';
-import { Banner, Button, Dialog, PhotoTile, PlateBadge, Stepper, TextArea, TextField } from '@/components';
+import { Banner, Button, Dialog, PhotoTile, Stepper, TextArea, TextField } from '@/components';
 import { LoadError } from '@/features/common/QueryView';
 import { useCommand } from '@/hooks/useCommand';
 import { useCommandGate } from '@/realtime/hooks';
@@ -28,7 +28,7 @@ import { intakeSession, step1Session, useIntakeDraft, useIntakeStore, type Photo
 import { needsQrAtSubmit, reusableQr } from '../linkModel';
 import { useLinkStore } from '../linkStore';
 import { useCachedHome, useRefreshHome } from '../useDriverHome';
-import { TaskScreen, TaskSkeleton, useStoreTicket } from './common';
+import { TaskScreen, TaskSkeleton, TaskVehicle, useStoreTicket } from './common';
 import { useIntakeTicket } from './intakeDraft';
 import { DiscardDraft } from './DiscardDraft';
 import { startPhotoUpload } from './uploads';
@@ -286,16 +286,47 @@ function KeyPhotosStep({ ticket }: { ticket: TicketDetail }) {
       title={withTicket(d05.title, ticket.display_number)}
       backTo={driverPaths.intakeVehicle(ticket.id)}
       actions={<DiscardDraft ticket={ticket} disabled={pending || !gate.ready} />}
+      footer={
+        <>
+          {formError ? <Banner kind="error" rounded message={displayMessage(formError)} /> : null}
+          {!online ? <Banner kind="offline" rounded message={d06.needsConnection} /> : null}
+          {done < settings.requiredPhotos.length ? (
+            // DEC-636: the incomplete inspection is one line over the button, not a block in the content
+            <p className="pt-actionbar__note" data-inspection-incomplete>
+              {fmt(d06.incomplete, { n: done, total: settings.requiredPhotos.length })}
+            </p>
+          ) : null}
+          <Button
+            size="lg"
+            id="intake-submit"
+            loading={pending}
+            disabled={blocked || uploading > 0}
+            onClick={() => runSubmit(false)}
+          >
+            {uploading > 0 ? fmt(d06.submitWaiting, { n: uploading }) : d06.submit}
+          </Button>
+          {uploading > 0 && !blocked ? (
+            <button
+              type="button"
+              className="pt-link self-center"
+              disabled={pending}
+              onClick={() => void runSubmit(false)}
+            >
+              {d06.continueWithout}
+            </button>
+          ) : null}
+        </>
+      }
     >
-      <Stepper current={1} steps={STEPS} />
+      <Stepper variant="compact" current={1} steps={STEPS} />
       {draft.pendingSave ? <Banner kind="stale" rounded message={d05.notSaved} /> : null}
-      <div className="flex flex-wrap items-center gap-3">
-        {plate ? <PlateBadge {...plate} /> : null}
-        {vehicleText ? <span>{vehicleText}</span> : null}
-      </div>
+      <TaskVehicle plate={plate} vehicle={vehicleText || undefined} />
       <TextField
         id="key-tag"
         label={d06.keyTag}
+        // DEC-639: the key tag is the first thing typed on this step — the numeric keypad opens with it
+        autoFocus={!keyTag}
+        hint={withTicket(d06.keyTagHint, ticket.display_number)}
         value={keyTag}
         inputMode="numeric"
         autoComplete="off"
@@ -360,35 +391,6 @@ function KeyPhotosStep({ ticket }: { ticket: TicketDetail }) {
         maxLength={500}
         onChange={(e) => setNotes(e.target.value)}
       />
-      {done < settings.requiredPhotos.length ? (
-        <Banner
-          kind="warning"
-          rounded
-          message={fmt(d06.incomplete, { n: done, total: settings.requiredPhotos.length })}
-        />
-      ) : null}
-      {formError ? <Banner kind="error" rounded message={displayMessage(formError)} /> : null}
-      {!online ? <Banner kind="offline" rounded message={d06.needsConnection} /> : null}
-
-      <Button
-        size="lg"
-        id="intake-submit"
-        loading={pending}
-        disabled={blocked || uploading > 0}
-        onClick={() => runSubmit(false)}
-      >
-        {uploading > 0 ? fmt(d06.submitWaiting, { n: uploading }) : d06.submit}
-      </Button>
-      {uploading > 0 && !blocked ? (
-        <button
-          type="button"
-          className="pt-link self-center"
-          disabled={pending}
-          onClick={() => void runSubmit(false)}
-        >
-          {d06.continueWithout}
-        </button>
-      ) : null}
 
       <Dialog
         open={inspection !== null}

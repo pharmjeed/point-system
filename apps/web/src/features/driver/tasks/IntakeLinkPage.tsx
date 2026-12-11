@@ -1,5 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { CircleCheck, CircleX, Hourglass, Info, Maximize, X, type LucideIcon } from 'lucide-react';
+import {
+  CircleCheck,
+  CircleX,
+  Hourglass,
+  Info,
+  Maximize,
+  Ticket as TicketIcon,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
 import QRCode from 'qrcode';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
@@ -9,10 +18,12 @@ import { queryKeys } from '@/api/queryClient';
 import type { TicketDetail, WaLinkStatus } from '@/api/types';
 import { paths } from '@/app/paths';
 import {
+  ActionBar,
   Banner,
   Button,
   Checkbox,
   Dialog,
+  FactTile,
   Header,
   IconButton,
   QrPanel,
@@ -278,9 +289,10 @@ function LinkStep({ ticket }: { ticket: TicketDetail }) {
   } else if (view === 'paper') {
     body = (
       <>
-        <p className="m-0 text-lg">
+        {/* DEC-637: the stub number to hand over, large */}
+        <FactTile icon={TicketIcon}>
           {fmtNode(d07.paperText, { serial: <Ltr>{ticket.paper_serial ?? ''}</Ltr> })}
-        </p>
+        </FactTile>
         <Checkbox
           id="stub-given"
           label={d07.stubGiven}
@@ -352,12 +364,7 @@ function LinkStep({ ticket }: { ticket: TicketDetail }) {
   }
 
   return (
-    <section
-      className="flex flex-col gap-4"
-      data-link-mode={mode}
-      data-link-view={view}
-      data-link-status={status}
-    >
+    <section className="pt-taskscreen" data-link-mode={mode} data-link-view={view} data-link-status={status}>
       <Header
         title={withTicket(
           mode === 'paper' ? d07.paperTitle : mode === 'app' ? d07.appTitle : d07.title,
@@ -375,14 +382,17 @@ function LinkStep({ ticket }: { ticket: TicketDetail }) {
           {displayMessage(confirm.error)}
         </FieldError>
       ) : null}
-      <Button size="lg" id="to-parking" onClick={onward.go}>
-        {onward.label}
-      </Button>
       {view === 'status' && mode === 'direct' && SENDING.includes(status) ? (
         <button type="button" className="pt-link self-center" onClick={() => setSheet('notReceived')}>
           {d07.notReceived}
         </button>
       ) : null}
+      {/* DEC-636: «متابعة إلى الصف» in thumb reach; the screen never blocks it (02 D-07) */}
+      <ActionBar>
+        <Button size="lg" id="to-parking" onClick={onward.go}>
+          {onward.label}
+        </Button>
+      </ActionBar>
 
       <Sheet
         open={sheet === 'notReceived'}

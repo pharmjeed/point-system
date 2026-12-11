@@ -39,9 +39,25 @@ export interface DriverNotice {
 
 const MAX_NOTICES = 3;
 
+/** The last choices of this session (DEC-640): memory only, gone with the session like `lastEventId`. */
+export interface LastChoices {
+  /** Per venue: the zone of the last spot and the board of the last key slot (D-08). */
+  zone: Record<string, string>;
+  board: Record<string, string>;
+  /** The customer's ticket of the last intake (D-05): a venue that works on paper keeps paper. */
+  channel: 'whatsapp' | 'paper' | null;
+}
+
 interface FieldState {
   lastEventId: string | null;
   setLastEventId: (id: string) => void;
+  last: LastChoices;
+  remember: (patch: {
+    venueId?: string;
+    zone?: string;
+    board?: string;
+    channel?: LastChoices['channel'];
+  }) => void;
   audio: AudioCheck;
   audioTestedAt: string | null;
   setAudio: (audio: AudioCheck) => void;
@@ -65,9 +81,20 @@ interface FieldState {
   reset: () => void;
 }
 
+const NO_CHOICES: LastChoices = { zone: {}, board: {}, channel: null };
+
 export const useFieldStore = create<FieldState>()((set) => ({
   lastEventId: null,
   setLastEventId: (lastEventId) => set({ lastEventId }),
+  last: NO_CHOICES,
+  remember: ({ venueId, zone, board, channel }) =>
+    set((s) => ({
+      last: {
+        zone: venueId && zone ? { ...s.last.zone, [venueId]: zone } : s.last.zone,
+        board: venueId && board ? { ...s.last.board, [venueId]: board } : s.last.board,
+        channel: channel === undefined ? s.last.channel : channel,
+      },
+    })),
   audio: 'untested',
   audioTestedAt: null,
   setAudio: (audio) => set({ audio, audioTestedAt: new Date().toISOString() }),
@@ -98,6 +125,7 @@ export const useFieldStore = create<FieldState>()((set) => ({
   reset: () =>
     set({
       lastEventId: null,
+      last: NO_CHOICES,
       audio: 'untested',
       audioTestedAt: null,
       announced: [],

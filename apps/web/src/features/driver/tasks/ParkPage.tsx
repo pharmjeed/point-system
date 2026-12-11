@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { KeyRound, MapPin } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { ApiError, displayMessage } from '@/api/errors';
 import { completeParking, type ParkingInput } from '@/api/field';
@@ -11,8 +12,8 @@ import {
   Banner,
   Button,
   Checkbox,
+  FactTile,
   FilterChips,
-  PlateBadge,
   Select,
   Skeleton,
   SpotGrid,
@@ -24,13 +25,14 @@ import { useCommand } from '@/hooks/useCommand';
 import { useDriverMe } from '@/features/driver/DriverLayout';
 import { useCommandGate } from '@/realtime/hooks';
 import { d04, d08 } from '@/i18n/ar';
-import { withTicket } from '@/i18n/fmtNode';
+import { fmt } from '@/i18n/fmt';
+import { fmtNode, Ltr, withTicket } from '@/i18n/fmtNode';
 import { useFieldStore } from '@/stores/field';
 import { useUiStore } from '@/stores/ui';
 import { fieldSettings, findTask, plateValue, vehicleSummary } from '../fieldModel';
 import { COMPLETING_WINDOW_MS } from '../promotion';
 import { useDriverHome, useRefreshHome } from '../useDriverHome';
-import { TaskGone, TaskScreen, TaskSkeleton, useTicket } from './common';
+import { TaskGone, TaskScreen, TaskSkeleton, TaskVehicle, useTicket } from './common';
 
 /**
  * D-08 — إتمام الصف (وإعادة الصف): zone chips and the spot grid (or «بدون موقف محدد» + a description, by
@@ -88,14 +90,22 @@ function ParkForm({ home, card }: { home: DriverHome; card: TaskCardData }) {
   const activeSpots = (spots.data ?? []).filter((s) => s.status === 'active');
   const activeBoards = (boards.data ?? []).filter((b) => b.board.status === 'active');
 
+  // DEC-640: the zone and the key board of this driver's last parking at this venue come first
+  const last = useFieldStore((s) => s.last);
+  const remember = useFieldStore((s) => s.remember);
+  const lastZone = activeZones.find((z) => z.id === last.zone[venueId])?.id;
+  const lastBoard = activeBoards.find((b) => b.board.id === last.board[venueId])?.board.id;
   const [zonePick, setZonePick] = useState<string | null>(null);
-  const zoneId = zonePick ?? activeZones[0]?.id ?? null;
+  const zoneId = zonePick ?? lastZone ?? activeZones[0]?.id ?? null;
   const [spotId, setSpotId] = useState<string | null>(null);
   const [noSpot, setNoSpot] = useState(settings.parkingMode === 'free_text');
   const [note, setNote] = useState('');
   const [boardPick, setBoardPick] = useState<string | null>(null);
-  const boardId = boardPick ?? activeBoards[0]?.board.id ?? null;
+  const boardId = boardPick ?? lastBoard ?? activeBoards[0]?.board.id ?? null;
   const [slotId, setSlotId] = useState<string | null>(null);
+  // DEC-638: a chosen spot / slot folds its grid into one line with «تغيير»; an occupancy error unfolds it
+  const [editSpot, setEditSpot] = useState(false);
+  const [editSlot, setEditSlot] = useState(false);
   const [deposited, setDeposited] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const [spotError, setSpotError] = useState<string | null>(null);
@@ -128,6 +138,11 @@ function ParkForm({ home, card }: { home: DriverHome; card: TaskCardData }) {
     setCompleting(Date.now() + COMPLETING_WINDOW_MS);
     try {
       const result = await park.run(body);
+      remember({
+        venueId,
+        zone: spot?.zone_id ?? undefined,
+        board: slot ? (boardId ?? undefined) : undefined,
+      });
       pushToast({ message: withTicket(d08.parked, card.ticket.display_number), tone: 'success' });
       const promoted = result.driver.promoted_next_task;
       if (promoted) setPromotion({ card: promoted, title: d04.promoted });
@@ -165,12 +180,43 @@ function ParkForm({ home, card }: { home: DriverHome; card: TaskCardData }) {
   const needsDeposit = !!slot;
   const layoutError = zones.error ?? spots.error ?? boards.error;
 
+  const spotChosen = usesGrid && !!spot && !editSpot;
+  const slotChosen = !!slot && !editSlot;
+
   return (
-    <TaskScreen title={withTicket(`${title} · #{n}`, card.ticket.display_number)} backTo={paths.driverHome}>
-      <div className="flex flex-wrap items-center gap-3">
-        {plate ? <PlateBadge {...plate} /> : null}
-        <span>{vehicleSummary(card.ticket.vehicle)}</span>
-      </div>
+    <TaskScreen
+      title={withTicket(`${title} · #{n}`, card.ticket.display_number)}
+      backTo={paths.driverHome}
+      footer={
+        <>
+          {formError ? <Banner kind="error" rounded message={formError} /> : null}
+          {!online ? <Banner kind="offline" rounded message={d08.needsConnection} /> : null}
+          {needsDeposit ? (
+            <p className="pt-actionbar__note">
+              {card.task.type === 'repark' ? d08.spotOnTagRepark : d08.spotOnTag}
+            </p>
+          ) : null}
+          {needsDeposit ? (
+            <Checkbox
+              id="key-deposited"
+              label={d08.deposited}
+              checked={deposited}
+              onChange={(e) => setDeposited(e.target.checked)}
+            />
+          ) : null}
+          <Button
+            size="lg"
+            id="park-submit"
+            loading={park.pending}
+            disabled={!gate.ready || (needsDeposit && !deposited)}
+            onClick={onSubmit}
+          >
+            {d08.submit}
+          </Button>
+        </>
+      }
+    >
+      <TaskVehicle plate={plate} vehicle={vehicleSummary(card.ticket.vehicle)} />
       {ticket.data?.pending_retrieval_at ? <Banner kind="warning" rounded message={d08.early} /> : null}
       {layoutError ? (
         <LoadError
@@ -185,11 +231,18 @@ function ParkForm({ home, card }: { home: DriverHome; card: TaskCardData }) {
 
       {settings.parkingMode !== 'free_text' ? (
         <section className="flex flex-col gap-2" aria-labelledby="spot-title">
-          <h2 className="pt-section-title" id="spot-title">
+          <h2 className={spotChosen ? 'pt-sr' : 'pt-section-title'} id="spot-title">
             {d08.spot}
           </h2>
           {zones.isPending || spots.isPending ? (
             <Skeleton />
+          ) : spotChosen ? (
+            <Chosen
+              id="spot-chosen"
+              icon={MapPin}
+              text={fmtNode(d08.chosenSpot, { spot: <Ltr>{spot.label}</Ltr> })}
+              onChange={() => setEditSpot(true)}
+            />
           ) : (
             <>
               <FilterChips
@@ -216,12 +269,13 @@ function ParkForm({ home, card }: { home: DriverHome; card: TaskCardData }) {
                   onSelect={(label) => {
                     setSpotError(null);
                     setSpotId(zoneSpots.find((s) => s.label === label)?.id ?? null);
+                    setEditSpot(false);
                   }}
                 />
               ) : null}
             </>
           )}
-          {settings.parkingMode === 'mixed' ? (
+          {settings.parkingMode === 'mixed' && !spotChosen ? (
             <Toggle
               id="no-spot"
               label={d08.noSpot}
@@ -245,24 +299,44 @@ function ParkForm({ home, card }: { home: DriverHome; card: TaskCardData }) {
         />
       ) : null}
 
-      <section className="flex flex-col gap-2">
+      <section className="flex flex-col gap-2" aria-labelledby="slot-title">
         {boards.isPending ? (
           <Skeleton />
+        ) : slotChosen ? (
+          <>
+            <h2 className="pt-sr" id="slot-title">
+              {d08.slot}
+            </h2>
+            <Chosen
+              id="slot-chosen"
+              icon={KeyRound}
+              text={fmtNode(d08.chosenSlot, {
+                board: board?.board.name ?? '',
+                slot: <Ltr>{slot.label}</Ltr>,
+              })}
+              onChange={() => setEditSlot(true)}
+            />
+          </>
         ) : (
           <>
-            <Select
-              id="key-board"
-              label={d08.board}
-              value={boardId ?? ''}
-              options={activeBoards.map((b) => [b.board.id, b.board.name] as const)}
-              onChange={(e) => {
-                setBoardPick(e.target.value);
-                setSlotId(null);
-                setDeposited(false);
-              }}
-            />
+            {/* DEC-640: one board at the venue — nothing to choose; its name is in the heading below */}
+            {activeBoards.length > 1 ? (
+              <Select
+                id="key-board"
+                label={d08.board}
+                value={boardId ?? ''}
+                options={activeBoards.map((b) => [b.board.id, b.board.name] as const)}
+                onChange={(e) => {
+                  setBoardPick(e.target.value);
+                  setSlotId(null);
+                  setDeposited(false);
+                }}
+              />
+            ) : null}
             <h2 className="pt-section-title" id="slot-title">
-              {d08.slot}
+              {activeBoards.length > 1 || !board
+                ? d08.slot
+                : fmt(d08.slotOfBoard, { board: board.board.name })}
             </h2>
             <SpotGrid
               label={d08.slot}
@@ -273,31 +347,34 @@ function ParkForm({ home, card }: { home: DriverHome; card: TaskCardData }) {
                 setSlotError(null);
                 setSlotId(boardSlots.find((s) => s.label === label)?.id ?? null);
                 setDeposited(false);
+                setEditSlot(false);
               }}
             />
           </>
         )}
-        {needsDeposit ? (
-          <Checkbox
-            id="key-deposited"
-            label={d08.deposited}
-            checked={deposited}
-            onChange={(e) => setDeposited(e.target.checked)}
-          />
-        ) : null}
       </section>
-
-      {formError ? <Banner kind="error" rounded message={formError} /> : null}
-      {!online ? <Banner kind="offline" rounded message={d08.needsConnection} /> : null}
-      <Button
-        size="lg"
-        id="park-submit"
-        loading={park.pending}
-        disabled={!gate.ready || (needsDeposit && !deposited)}
-        onClick={onSubmit}
-      >
-        {d08.submit}
-      </Button>
     </TaskScreen>
+  );
+}
+
+/** A chosen spot or slot folded into one glanceable line with «تغيير» (DEC-638). */
+function Chosen({
+  id,
+  icon,
+  text,
+  onChange,
+}: {
+  id: string;
+  icon: typeof MapPin;
+  text: ReactNode;
+  onChange: () => void;
+}) {
+  return (
+    <div className="pt-chosen" id={id}>
+      <FactTile icon={icon}>{text}</FactTile>
+      <Button variant="secondary" compact onClick={onChange}>
+        {d08.change}
+      </Button>
+    </div>
   );
 }
