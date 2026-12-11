@@ -106,7 +106,12 @@ export function OfferCard({
   let action: ReactNode;
   if (offline && canAcceptAs !== 'none') {
     action = (
-      <Button variant={canAcceptAs === 'reserve_next' ? 'reserve' : 'primary'} size="lg" disabled>
+      <Button
+        variant={canAcceptAs === 'reserve_next' ? 'reserve' : 'primary'}
+        size="lg"
+        className="pt-offer__accept"
+        disabled
+      >
         {offlineText ?? components.offer.requiresConnection}
       </Button>
     );
@@ -115,6 +120,7 @@ export function OfferCard({
       <Button
         variant="primary"
         size="lg"
+        className="pt-offer__accept"
         loading={loading}
         error={error}
         disabled={waiting || expired}
@@ -130,6 +136,7 @@ export function OfferCard({
         <Button
           variant="reserve"
           size="lg"
+          className="pt-offer__accept"
           loading={loading}
           error={error}
           disabled={waiting || expired}
@@ -152,6 +159,7 @@ export function OfferCard({
     <section
       className={cx(
         'pt-offer',
+        mode === 'broadcast' && 'pt-offer--broadcast',
         canAcceptAs === 'reserve_next' && 'pt-offer--reserve',
         reminded && 'pt-offer--reminded',
       )}
@@ -161,24 +169,28 @@ export function OfferCard({
       <p className="pt-sr" aria-live="assertive" aria-atomic="true" data-offer-announce>
         {said}
       </p>
-      <div className="pt-offer__head">
-        <div className="pt-offer__id">
-          <span className="pt-offer__title">
+      {/* DEC-641: a high-contrast band says what it is and how long is left; then the car, large */}
+      <div className="pt-offer__band">
+        <span className="pt-offer__title">
+          <Icon icon={BellRing} size={20} />
+          <span>
             {expired && expiredText
               ? expiredText
               : mode === 'single'
                 ? components.offer.single
                 : components.offer.broadcast}
           </span>
-          <TicketNumber n={ticketNumber} size="display" />
-        </div>
+        </span>
         {mode === 'single' && secondsLeft !== undefined ? (
-          <CountdownRing seconds={secondsLeft} total={totalSeconds} warn={reminded} />
+          <CountdownRing seconds={secondsLeft} total={totalSeconds} warn={reminded} size={64} stroke={6} />
         ) : null}
+      </div>
+      <div className="pt-offer__head">
+        <TicketNumber n={ticketNumber} size="display" />
+        {plate ? <PlateBadge {...plate} size="lg" /> : null}
       </div>
       <div className="pt-offer__vehicle">
         <span>{vehicleSummary}</span>
-        {plate ? <PlateBadge {...plate} /> : null}
       </div>
       <p className="pt-offer__meta">
         {venue ? `${venue} · ` : ''}

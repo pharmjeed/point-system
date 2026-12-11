@@ -3093,3 +3093,263 @@ div.pt-spot {
     transition: none !important;
   }
 }
+
+/* ---------- Driver screens: one job, one action in thumb reach (DEC-636 … DEC-641) ---------- */
+.pt-taskscreen,
+.pt-home {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pt-space-4);
+  min-inline-size: 0;
+}
+.pt-home .pt-live {
+  flex: 1;
+}
+/* ActionBar: sticky to the bottom of the viewport (above the BottomNav on D-04), edge to edge of the shell */
+.pt-actionbar {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: var(--pt-z-sticky);
+  display: flex;
+  flex-direction: column;
+  gap: var(--pt-space-2);
+  margin-block-start: auto;
+  margin-inline: calc(-1 * var(--pt-space-4));
+  margin-block-end: calc(-1 * var(--pt-space-4));
+  padding: var(--pt-space-3) var(--pt-space-4) calc(var(--pt-space-3) + env(safe-area-inset-bottom, 0px));
+  background: var(--pt-surface);
+  border-block-start: 1px solid var(--pt-border);
+}
+.pt-actionbar--nav {
+  inset-block-end: calc(var(--pt-bottomnav-h) + env(safe-area-inset-bottom, 0px));
+  padding-block-end: var(--pt-space-3);
+}
+.pt-actionbar__note {
+  margin: 0;
+  font-size: var(--pt-text-sm);
+  line-height: var(--pt-leading-sm);
+  font-weight: var(--pt-weight-semibold);
+  color: var(--pt-text);
+}
+.pt-actionbar__note[data-inspection-incomplete] {
+  color: var(--pt-warning-text);
+}
+.pt-shell:has(.pt-actionbar) .pt-toastlayer {
+  inset-block-end: calc(var(--pt-button-lg) + var(--pt-space-8) + env(safe-area-inset-bottom, 0px));
+}
+.pt-shell:has(.pt-actionbar--nav) .pt-toastlayer--above-nav {
+  inset-block-end: calc(
+    var(--pt-bottomnav-h) + var(--pt-button-lg) + var(--pt-space-8) + env(safe-area-inset-bottom, 0px)
+  );
+}
+
+/* The vehicle of the task: the plate large, make · colour */
+.pt-taskvehicle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pt-space-2) var(--pt-space-3);
+}
+.pt-taskvehicle__text {
+  font-size: var(--pt-text-lg);
+  line-height: var(--pt-leading-lg);
+  font-weight: var(--pt-weight-semibold);
+}
+.pt-task-hint {
+  margin: 0;
+  font-size: var(--pt-text-sm);
+  line-height: var(--pt-leading-sm);
+  color: var(--pt-text-muted);
+}
+.pt-task-secondary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pt-space-2) var(--pt-space-4);
+}
+
+/* FactTile: the fact the step needs, glanceable outdoors */
+.pt-fact {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--pt-space-3);
+  color: var(--pt-text);
+}
+.pt-fact__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: var(--pt-touch-min);
+  block-size: var(--pt-touch-min);
+  border-radius: var(--pt-radius-md);
+  background: var(--pt-primary-subtle);
+  color: var(--pt-primary-text);
+}
+.pt-fact__text {
+  min-inline-size: 0;
+  align-self: center;
+}
+.pt-fact--now {
+  padding: var(--pt-space-4);
+  background: var(--pt-surface);
+  border: 2px solid var(--pt-primary);
+  border-radius: var(--pt-radius-lg);
+}
+.pt-fact--now .pt-fact__text {
+  font-size: var(--pt-text-xl);
+  line-height: var(--pt-leading-xl);
+  font-weight: var(--pt-weight-bold);
+}
+.pt-fact--now .pt-num {
+  font-size: var(--pt-text-2xl);
+  line-height: var(--pt-leading-2xl);
+  font-weight: var(--pt-weight-semibold);
+}
+.pt-fact--plain .pt-fact__icon {
+  inline-size: 32px;
+  block-size: 32px;
+  background: var(--pt-surface-2);
+  color: var(--pt-text-muted);
+}
+.pt-fact--plain .pt-fact__text {
+  font-size: var(--pt-text-base);
+  line-height: var(--pt-leading-base);
+}
+/* A chosen spot / key slot folded into one line with «تغيير» */
+.pt-chosen {
+  display: flex;
+  align-items: center;
+  gap: var(--pt-space-3);
+}
+.pt-chosen .pt-fact {
+  flex: 1;
+}
+
+/* Stepper compact: one row of numbered marks */
+.pt-stepper--compact {
+  flex-direction: row;
+  gap: var(--pt-space-2);
+}
+.pt-stepper--compact .pt-step {
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--pt-space-1);
+  padding: 0;
+  min-inline-size: 0;
+  text-align: center;
+}
+.pt-stepper--compact .pt-step:not(:last-child)::before {
+  inset-block: 13px auto;
+  inset-inline-start: calc(50% + 18px);
+  inline-size: calc(100% - 36px + var(--pt-space-2));
+  block-size: 2px;
+}
+.pt-stepper--compact .pt-step__label {
+  font-size: var(--pt-text-sm);
+  line-height: var(--pt-leading-sm);
+}
+.pt-stepper--compact .pt-step--current .pt-step__label {
+  color: var(--pt-primary-text);
+}
+.pt-stepper--compact .pt-step__time {
+  font-size: var(--pt-text-xs);
+  line-height: var(--pt-leading-xs);
+}
+
+/* TaskCard: the current task on D-04 */
+.pt-task--now {
+  border: 2px solid var(--pt-primary);
+  box-shadow: var(--pt-shadow-md);
+}
+.pt-task--now .pt-task__label {
+  font-size: var(--pt-text-xl);
+  line-height: var(--pt-leading-xl);
+}
+.pt-task--now .pt-task__stage {
+  font-size: var(--pt-text-lg);
+  line-height: var(--pt-leading-lg);
+  font-weight: var(--pt-weight-bold);
+  color: var(--pt-text);
+}
+.pt-task--now .pt-task__vehicle {
+  font-size: var(--pt-text-lg);
+  font-weight: var(--pt-weight-semibold);
+}
+
+/* OfferCard: a band with what it is and the countdown, then the car large and a 64px button */
+.pt-offer {
+  border-width: 3px;
+}
+.pt-offer__band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pt-space-3);
+  min-block-size: var(--pt-button-lg);
+  margin: calc(-1 * var(--pt-space-4)) calc(-1 * var(--pt-space-4)) 0;
+  padding: var(--pt-space-2) var(--pt-space-4);
+  background: var(--pt-primary-subtle);
+  color: var(--pt-primary-text);
+  border-start-start-radius: calc(var(--pt-radius-lg) - 3px);
+  border-start-end-radius: calc(var(--pt-radius-lg) - 3px);
+}
+.pt-offer--reserve .pt-offer__band {
+  background: var(--pt-driver-busy-with-next-bg);
+  color: var(--pt-driver-busy-with-next-fg);
+}
+.pt-offer--reminded .pt-offer__band {
+  background: var(--pt-warning-subtle);
+  color: var(--pt-warning-text);
+}
+.pt-offer .pt-offer__title {
+  display: flex;
+  align-items: center;
+  gap: var(--pt-space-2);
+  font-size: var(--pt-text-lg);
+  line-height: var(--pt-leading-lg);
+  font-weight: var(--pt-weight-bold);
+  color: inherit;
+}
+.pt-offer__head {
+  align-items: center;
+  flex-wrap: wrap;
+}
+.pt-offer .pt-offer__vehicle {
+  font-size: var(--pt-text-lg);
+  line-height: var(--pt-leading-lg);
+  font-weight: var(--pt-weight-semibold);
+}
+.pt-offer .pt-offer__meta {
+  font-size: var(--pt-text-base);
+  line-height: var(--pt-leading-base);
+}
+.pt-offer__accept.pt-btn--lg {
+  min-block-size: calc(var(--pt-button-lg) + var(--pt-space-2));
+  font-size: var(--pt-text-xl);
+  line-height: var(--pt-leading-xl);
+}
+.pt-taskmeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pt-space-2) var(--pt-space-4);
+}
+.pt-task-title {
+  margin: 0;
+  font-size: var(--pt-text-lg);
+  line-height: var(--pt-leading-lg);
+  font-weight: var(--pt-weight-bold);
+  color: var(--pt-text);
+}
+.pt-plateinput__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pt-space-2);
+}
