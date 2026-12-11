@@ -21,7 +21,17 @@ import { createTicket, setBreak } from '@/api/field';
 import { queryKeys } from '@/api/queryClient';
 import type { DriverHome, TaskCard as TaskCardData } from '@/api/types';
 import { hasOpenDuty, paths } from '@/app/paths';
-import { Banner, Button, EmptyState, Icon, ListItem, Sheet, Skeleton, TaskCard } from '@/components';
+import {
+  ActionBar,
+  Banner,
+  Button,
+  EmptyState,
+  Icon,
+  ListItem,
+  Sheet,
+  Skeleton,
+  TaskCard,
+} from '@/components';
 import { LoadError } from '@/features/common/QueryView';
 import { useCommand } from '@/hooks/useCommand';
 import { d03, d04, nav, ui } from '@/i18n/ar';
@@ -33,8 +43,8 @@ import { useFieldStore } from '@/stores/field';
 import { useUiStore } from '@/stores/ui';
 import {
   driverPaths,
-  intakeBlockedReason,
   intakeEvents,
+  offerAction,
   plateValue,
   taskCardView,
   vehicleSummary,
@@ -81,7 +91,7 @@ export function DriverHomePage() {
   // same source as D-03 (`GET /v1/me`), so the two screens never bounce on a stale snapshot
   if (!hasOpenDuty(me)) return <Navigate to={paths.driverStart} replace />;
   return (
-    <section className="flex flex-col gap-4" aria-labelledby="page-title">
+    <section className="pt-home" aria-labelledby="page-title">
       <h1 className="pt-sr" id="page-title">
         {nav.home}
       </h1>
@@ -178,7 +188,6 @@ function Home({ home, refetch }: { home: DriverHome; refetch: () => Promise<unkn
   };
 
   const state = home.driver_state;
-  const blocked = intakeBlockedReason(state);
   const noEvent = state === 'available' && intakeEvents(home).length === 0;
   const offer = home.offer ?? null;
   const events = [...intakeEvents(home)].sort(
@@ -188,47 +197,21 @@ function Home({ home, refetch }: { home: DriverHome; refetch: () => Promise<unkn
   return (
     <>
       <AudioWarning home={home} />
-      {state === 'on_break' ? (
-        <Banner
-          kind="break"
-          rounded
-          message={d04.onBreak}
-          actionLabel={d04.endBreak}
-          loading={endBreak.pending}
-          onAction={
-            gate.ready
-              ? () => {
-                  endBreak.run({ active: false }).then(
-                    () => sync(),
-                    (error: unknown) => pushToast({ message: displayMessage(error), tone: 'error' }),
-                  );
-                }
-              : undefined
-          }
-        />
-      ) : null}
+      {/* DEC-641: the break line stays on top; «إنهاء الاستراحة» is the screen's action, in thumb reach */}
+      {state === 'on_break' ? <Banner kind="break" rounded message={d04.onBreak} /> : null}
 
       <div className="pt-live" data-stale={stale || gate.unconfirmed}>
-        <div className="flex flex-col gap-2">
-          <Button
-            size="lg"
-            id="intake-start"
-            iconStart={Plus}
-            disabled={!gate.ready || state !== 'available' || noEvent}
-            loading={create.pending}
-            error={create.error ? displayMessage(create.error) : undefined}
-            onClick={onIntake}
-          >
-            {d04.intake}
-          </Button>
-          {blocked || noEvent ? (
-            <p className="m-0 text-sm text-text-muted" id="intake-hint">
-              {blocked ?? d04.noOpenEvent}
-            </p>
-          ) : null}
-        </div>
-
         <div className="pt-live__cards">
+          {/* DEC-641: the request first — it is the most urgent thing on the screen */}
+          {offer ? (
+            <section className="flex flex-col gap-2" aria-labelledby="offer-section">
+              <h2 className="pt-sr" id="offer-section">
+                {d04.offerSection}
+              </h2>
+              <LiveOfferCard key={offer.offer_id} offer={offer} />
+            </section>
+          ) : null}
+
           {home.current_task ? (
             <section className="flex flex-col gap-2" aria-labelledby="current-task">
               <h2 className="pt-section-title" id="current-task">
@@ -262,17 +245,56 @@ function Home({ home, refetch }: { home: DriverHome; refetch: () => Promise<unkn
             </section>
           ) : null}
 
-          <section className="flex flex-col gap-2" aria-labelledby="offer-section">
-            <h2 className="pt-section-title" id="offer-section">
-              {d04.offerSection}
-            </h2>
-            {offer ? (
-              <LiveOfferCard key={offer.offer_id} offer={offer} />
-            ) : (
+          {offer ? null : (
+            <section className="flex flex-col gap-2" aria-labelledby="offer-section">
+              <h2 className="pt-sr" id="offer-section">
+                {d04.offerSection}
+              </h2>
               <EmptyState icon={BellRing} title={d04.emptyTitle} body={d04.emptyBody} />
-            )}
-          </section>
+            </section>
+          )}
         </div>
+
+        {/* DEC-641: «استلام مركبة» in thumb reach while the driver may take a car in; with a current task or a
+            break the task card or the break banner is the action, so the disabled button and its reason go */}
+        {state === 'available' ? (
+          <ActionBar aboveNav>
+            {noEvent ? (
+              <p className="pt-actionbar__note" id="intake-hint">
+                {d04.noOpenEvent}
+              </p>
+            ) : null}
+            <Button
+              size="lg"
+              id="intake-start"
+              iconStart={Plus}
+              variant={offer && offerAction(offer) !== 'none' ? 'secondary' : 'primary'}
+              disabled={!gate.ready || noEvent}
+              loading={create.pending}
+              error={create.error ? displayMessage(create.error) : undefined}
+              onClick={onIntake}
+            >
+              {d04.intake}
+            </Button>
+          </ActionBar>
+        ) : state === 'on_break' ? (
+          <ActionBar aboveNav>
+            <Button
+              size="lg"
+              id="break-end"
+              loading={endBreak.pending}
+              disabled={!gate.ready}
+              onClick={() =>
+                endBreak.run({ active: false }).then(
+                  () => sync(),
+                  (error: unknown) => pushToast({ message: displayMessage(error), tone: 'error' }),
+                )
+              }
+            >
+              {d04.endBreak}
+            </Button>
+          </ActionBar>
+        ) : null}
       </div>
 
       <Sheet open={eventsOpen} onOpenChange={setEventsOpen} title={d04.chooseEvent}>
@@ -297,6 +319,7 @@ function CurrentTask({ card, onOpen }: { card: TaskCardData; onOpen: (to: string
   const view = taskCardView(card);
   return (
     <TaskCard
+      now
       heading={`${view.heading} ·`}
       ticketNumber={card.ticket.display_number}
       status={card.ticket.status}

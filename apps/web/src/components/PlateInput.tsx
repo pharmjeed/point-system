@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react';
+import { ArrowRight } from 'lucide-react';
+import { useRef, type ReactNode } from 'react';
+import { Button } from './Button';
 import { components } from '@/i18n/ar';
 import { cx } from '@/lib/cx';
 import { onlyDigits } from '@/lib/digits';
@@ -37,6 +39,12 @@ export function PlateInput({
   error,
   disabled,
 }: PlateInputProps) {
+  const digitsRef = useRef<HTMLInputElement>(null);
+  // DEC-639: the third letter completes them — the digits field takes the focus (numeric keypad), one tap less
+  const onLetters = (next: PlateLetter[]) => {
+    onLettersChange(next);
+    if (next.length === 3 && letters.length < 3 && !digits) digitsRef.current?.focus();
+  };
   if (other) {
     return (
       <div className="pt-plateinput">
@@ -62,6 +70,7 @@ export function PlateInput({
       </span>
       <div className="pt-plateinput__row" dir="ltr">
         <input
+          ref={digitsRef}
           id={`${id}-digits`}
           className="pt-plateinput__digits"
           inputMode="numeric"
@@ -88,10 +97,26 @@ export function PlateInput({
         </div>
       </div>
       {error ? <FieldError id={`${id}-err`}>{error}</FieldError> : null}
-      {showPad ? <LetterPad value={letters} onChange={onLettersChange} disabled={disabled} /> : null}
-      <button type="button" className="pt-link" disabled={disabled} onClick={() => onOtherChange?.(true)}>
-        {components.plate.other}
-      </button>
+      {/* DEC-638: three letters chosen — the pad folds away (its keys could do nothing) and leaves «حذف آخر حرف» */}
+      {showPad && letters.length < 3 ? (
+        <LetterPad value={letters} onChange={onLetters} disabled={disabled} />
+      ) : null}
+      <div className="pt-plateinput__actions">
+        <button type="button" className="pt-link" disabled={disabled} onClick={() => onOtherChange?.(true)}>
+          {components.plate.other}
+        </button>
+        {showPad && letters.length >= 3 ? (
+          <Button
+            variant="secondary"
+            compact
+            iconStart={ArrowRight}
+            disabled={disabled}
+            onClick={() => onLettersChange(letters.slice(0, -1))}
+          >
+            {components.plate.deleteLast}
+          </Button>
+        ) : null}
+      </div>
     </div>
   );
 }

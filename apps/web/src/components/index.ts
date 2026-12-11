@@ -1,5 +1,6 @@
 // POINT components — names exactly as 03 §3 (and 02 §9.2 for Header). See apps/web/README.md for the
 // mapping to docs/design/system/components/<Name>/.
+export { ActionBar } from './ActionBar';
 export { AppShell, StaffShell } from './AppShell';
 export type { AppShellProps, StaffShellProps } from './AppShell';
 export { Banner } from './Banner';
@@ -18,8 +19,10 @@ export { DataTable } from './DataTable';
 export type { DataColumn } from './DataTable';
 export { Dialog } from './Dialog';
 export { DriverStateChip } from './DriverStateChip';
+export { EntitlementChip } from './EntitlementChip';
 export { EmptyState } from './EmptyState';
 export { Field, FieldError } from './Field';
+export { FactTile } from './FactTile';
 export { FilterChips } from './FilterChips';
 export { Header } from './Header';
 export { Icon } from './Icon';

@@ -255,7 +255,7 @@ const PAGES: Array<{
     as: 'DRV1',
     area: 'driver',
     heading: /إتمام الصف/,
-    shows: 'لوحة المفاتيح',
+    shows: 'الخانة · لوحة 1',
   },
   {
     name: 'D-10',

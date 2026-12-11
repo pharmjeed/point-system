@@ -21,6 +21,11 @@ export interface StepperProps {
   loading?: boolean;
   disabled?: boolean;
   error?: string;
+  /**
+   * `compact` (DEC-638): one horizontal row of numbered marks with short labels — the progress of the screen at
+   * a glance, no detail and no button (the screen's ActionBar carries the action).
+   */
+  variant?: 'list' | 'compact';
 }
 
 const DEFAULT_STEPS: StepperStep[] = [
@@ -41,7 +46,33 @@ export function Stepper({
   loading,
   disabled,
   error,
+  variant = 'list',
 }: StepperProps) {
+  if (variant === 'compact')
+    return (
+      <ol className="pt-stepper pt-stepper--compact">
+        {steps.map((step, i) => {
+          const state = i < current ? 'done' : i === current ? 'current' : 'todo';
+          return (
+            <li
+              key={step.label}
+              className={`pt-step pt-step--${state}`}
+              aria-current={state === 'current' ? 'step' : undefined}
+            >
+              <span className="pt-step__mark" aria-hidden="true">
+                {state === 'done' ? <Icon icon={Check} size={16} /> : i + 1}
+              </span>
+              <span className="pt-step__label">{step.label}</span>
+              {state === 'done' && step.time ? (
+                <bdi dir="ltr" className="pt-step__time">
+                  {step.time}
+                </bdi>
+              ) : null}
+            </li>
+          );
+        })}
+      </ol>
+    );
   return (
     <ol className="pt-stepper">
       {steps.map((step, i) => {

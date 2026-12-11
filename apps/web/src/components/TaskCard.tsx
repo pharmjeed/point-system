@@ -21,6 +21,8 @@ export interface TaskCardProps {
   stageIcon?: LucideIcon;
   /** The reserved next task: dimmed, «تالية» badge, no buttons until promoted (03 §3.4). */
   next?: boolean;
+  /** The current task on D-04 (DEC-637): the stage line large and high-contrast, the plate large. */
+  now?: boolean;
   /** The next-task badge text when the screen names it (02 D-04 «محجوزة لك»). */
   badge?: string;
   actionLabel?: string;
@@ -42,6 +44,7 @@ export function TaskCard({
   stage,
   stageIcon = MapPin,
   next,
+  now,
   badge,
   actionLabel,
   actionVariant = 'primary',
@@ -52,7 +55,7 @@ export function TaskCard({
   children,
 }: TaskCardProps) {
   return (
-    <Card className={cx('pt-task', next && 'pt-task--next')}>
+    <Card className={cx('pt-task', next && 'pt-task--next', now && 'pt-task--now')}>
       <div className="pt-task__head">
         <span className="pt-task__label">
           {heading ?? (next ? components.task.next : components.task.current)}{' '}
@@ -69,11 +72,11 @@ export function TaskCard({
       </div>
       <div className="pt-task__vehicle">
         <span>{vehicle}</span>
-        {plate ? <PlateBadge {...plate} /> : null}
+        {plate ? <PlateBadge {...plate} size={now ? 'lg' : 'md'} /> : null}
       </div>
       {stage ? (
         <p className="pt-task__stage">
-          <Icon icon={stageIcon} size={20} />
+          <Icon icon={stageIcon} size={now ? 24 : 20} />
           <span>{stage}</span>
         </p>
       ) : null}

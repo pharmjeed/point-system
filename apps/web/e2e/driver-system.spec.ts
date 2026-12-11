@@ -176,7 +176,8 @@ test('PNT-068 AC2: a refused Screen Wake Lock shows no error; the connection she
   });
   const errors = consoleErrors(page);
   await page.goto('/d');
-  await expect(page.getByRole('button', { name: 'استلام مركبة' })).toBeVisible();
+  // D-04 is on screen: the driver's intake in hand is the action (no «استلام مركبة» while busy, DEC-641)
+  await expect(page.getByRole('button', { name: 'متابعة التسجيل' })).toBeVisible();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __wake: number }).__wake)).toBe(1);
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page.locator('.pt-toast')).toHaveCount(0);

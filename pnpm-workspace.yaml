@@ -8,5 +8,13 @@ allowBuilds:
   argon2: true
   esbuild: true
   cpu-features: false
+  '@ibm/plex-sans-arabic': false
   protobufjs: false
   ssh2: false
+
+# DEC-643: patched releases of transitive dependencies flagged by `pnpm audit --prod` (engine.io, ws, cross-spawn).
+overrides:
+  'engine.io@<6.6.13': '^6.6.13'
+  'ws@>=8.0.0 <8.23.0': '^8.23.0'
+  'ws@>=7.0.0 <7.5.14': '^7.5.14'
+  'cross-spawn@>=7.0.0 <7.1.1': '^7.1.1'
