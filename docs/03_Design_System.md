@@ -267,6 +267,13 @@ type OfferCardProps = { offerId: string; mode: 'single'|'broadcast'; ticketNumbe
 
 `<Logo variant="mark|lockup-rtl|stacked|wordmark" theme="light|dark" />` يعرض ملفات `brand/logo/point/` كما هي (SVG مضمّن أو `<img>`). ممنوع إعادة رسم الشعار بالكود أو تغيير ألوانه. وعلامة العميل `brand="customer"` (`wordmark` و`avatar`) تعرض ملفات بوينت الموجودة منذ DEC-470: `point-lockup-horizontal-rtl.svg` (ونسخته على الداكن) و`brand/app-icons/favicon.svg`؛ وملفات `brand/logo/masaf/` صارت لمشغّل ولا تُستخدم في التطبيق.
 
+### 3.18 `ActionBar` و`FactTile` (شاشات السائق، القرارات DEC-636 … DEC-638)
+
+- **`ActionBar`:** شريط ملتصق بأسفل الشاشة (`position: sticky`) بعرض الغلاف على `--pt-surface` بحد علوي `--pt-border` وحشوة 12/16 + `safe-area-inset-bottom`، فيه الإجراء الرئيسي الوحيد (`Button size="lg"`) وما يشرحه فقط (خطأ الأمر، لافتة الاتصال، سطر واحد 14/600، خانة تأكيد محلية). `aboveNav` يضعه فوق `BottomNav` (D-04). يستقر في آخر الشاشة حين يقصر المحتوى، و`Toast` يرتفع فوقه. لا يحمل إلا زرًا رئيسيًا واحدًا (§1.2).
+- **`FactTile`:** أيقونة في مربع 44 (`--pt-primary-subtle`/`--pt-primary-text`) وجملة المعلومة من 02 كما هي؛ `tone="now"` بطاقة بحد 2px `--pt-primary` وخط 20/700 والقيمة المعزولة (`<bdi class="pt-num">`) بخط IBM Plex Mono 24؛ `tone="plain"` سطر 16 بأيقونة 32 على `--pt-surface-2`. نص دائمًا، لا لون وحده (§1.3).
+- **`Stepper variant="compact"`:** صف أفقي من العلامات (28) وأسماء الخطوات 14 ووقت المنجزة 12 Mono، بلا تفاصيل ولا زر (الزر في `ActionBar`).
+- **`TaskCard now`:** المهمة الحالية في D-04 بحد 2px أساسي وظل `md`، وسطر المرحلة 18/700 بلون النص، واللوحة كبيرة.
+
 ---
 
 ## 4. الأنماط
